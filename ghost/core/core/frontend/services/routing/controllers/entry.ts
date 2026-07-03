@@ -55,7 +55,19 @@ export async function entryController(req: Request, res: EntryResponse, next: Ne
     debug('entryController', res.routerOptions);
 
     try {
-        const lookup = await dataService.entryLookup(req.path, res.routerOptions, res.locals);
+        // The raw gift token rides the lookup as read context; the API read
+        // verifies it against the entry and unlocks, or rejects the lookup.
+        const giftToken = giftLinks.isGiftRequest(req) ? giftLinks.giftToken(req) : null;
+
+        let lookup;
+        try {
+            lookup = await dataService.entryLookup(req.path, res.routerOptions, res.locals, {giftToken});
+        } catch (err) {
+            if (giftLinks.isInvalidGiftTokenError(err)) {
+                return giftLinks.stripGiftAndRedirect(req, res);
+            }
+            throw err;
+        }
         const entry = lookup ? lookup.entry : false;
 
         if (!entry || lookup.isUnknownOption) {
@@ -87,7 +99,12 @@ export async function entryController(req: Request, res: EntryResponse, next: Ne
         }
 
         if (giftLinks.isGiftRequest(req)) {
-            return await giftLinks.serveGiftRequest(req, res, entry);
+            if (!giftToken) {
+                return giftLinks.stripGiftAndRedirect(req, res);
+            }
+            // Reaching here means the lookup verified the token: the entry is
+            // the unlocked variant.
+            giftLinks.prepareGiftRender(res, giftToken);
         }
 
         return renderer.renderEntry(req, res)(entry);
