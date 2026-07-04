@@ -2,6 +2,7 @@ const tpl = require('@tryghost/tpl');
 const errors = require('@tryghost/errors');
 const models = require('../../models');
 const {rejectContentApiRestrictedFieldsTransformer} = require('./utils/api-filter-utils');
+const {applyGiftAccess} = require('./utils/gift-link-access');
 
 const ALLOWED_INCLUDES = ['tags', 'authors', 'tiers'];
 
@@ -86,6 +87,8 @@ const controller = {
                     message: tpl(messages.pageNotFound)
                 });
             }
+
+            await applyGiftAccess(frame, model);
 
             return model;
         }

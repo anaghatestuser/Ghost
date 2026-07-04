@@ -5,6 +5,7 @@ const postsPublicService = require('../../services/posts-public');
 const getPostServiceInstance = require('../../services/posts/posts-service-instance');
 const postsService = getPostServiceInstance();
 const {rejectContentApiRestrictedFieldsTransformer} = require('./utils/api-filter-utils');
+const {generateGiftKeyData, applyGiftAccess} = require('./utils/gift-link-access');
 
 const ALLOWED_INCLUDES = ['tags', 'authors', 'tiers', 'sentiment'];
 
@@ -113,7 +114,7 @@ const controller = {
             cacheInvalidate: false
         },
         cache: postsPublicService.api?.cache,
-        generateCacheKeyData(frame) {
+        async generateCacheKeyData(frame) {
             return {
                 options: generateOptionsData(frame, [
                     'include',
@@ -122,6 +123,7 @@ const controller = {
                     'absolute_urls'
                 ]),
                 auth: generateAuthData(frame),
+                gift: await generateGiftKeyData(frame),
                 method: 'read',
                 identifier: {
                     id: frame.data.id,
@@ -164,6 +166,8 @@ const controller = {
                     message: tpl(messages.postNotFound)
                 });
             }
+
+            await applyGiftAccess(frame, model);
 
             return model;
         }
